@@ -1,0 +1,106 @@
+import { Database } from "./database";
+import {
+  Document,
+  InsertResponse,
+  FindResponse,
+  FindOptions,
+  UpdateResponse,
+  DeleteResponse,
+  SchemaResponse,
+  AggregateResponse,
+  FindRequest,
+} from "./types";
+
+export class Collection {
+  constructor(
+    public readonly db: Database,
+    public readonly name: string,
+  ) {}
+
+  private get path() {
+    return `/db/${this.db.name}/collection/${this.name}`;
+  }
+
+  async insertOne(doc: Document): Promise<string> {
+    const response = await this.insertMany([doc]);
+    return response.inserted_ids[0];
+  }
+
+  async insertMany(docs: Document[]): Promise<InsertResponse> {
+    return this.db.client.request<InsertResponse>(`${this.path}/insert`, {
+      method: "POST",
+      body: JSON.stringify({ documents: docs }),
+    });
+  }
+
+  async find(
+    filter: Document = {},
+    options: FindOptions = {},
+  ): Promise<Document[]> {
+    const body: FindRequest = {
+      filter,
+      ...options,
+    };
+    const response = await this.db.client.request<FindResponse>(
+      `${this.path}/find`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    );
+    return response.documents;
+  }
+
+  async findOne(filter: Document = {}): Promise<Document | null> {
+    const results = await this.find(filter, { limit: 1 });
+    return results.length > 0 ? results[0] : null;
+  }
+
+  async updateOne(
+    filter: Document,
+    update: Document,
+    options?: { upsert?: boolean },
+  ): Promise<UpdateResponse> {
+    return this.db.client.request<UpdateResponse>(`${this.path}/update`, {
+      method: "POST",
+      body: JSON.stringify({ filter, update, ...options }),
+    });
+  }
+
+  async deleteOne(filter: Document): Promise<DeleteResponse> {
+    return this.db.client.request<DeleteResponse>(`${this.path}/delete`, {
+      method: "POST",
+      body: JSON.stringify({ filter }),
+    });
+  }
+
+  async aggregate(pipeline: Document[]): Promise<Document[]> {
+    const response = await this.db.client.request<AggregateResponse>(
+      `${this.path}/aggregate`,
+      {
+        method: "POST",
+        body: JSON.stringify({ pipeline }),
+      },
+    );
+    return response.documents;
+  }
+
+  async getSchema(): Promise<SchemaResponse> {
+    return this.db.client.request<SchemaResponse>(`${this.path}/schema`);
+  }
+
+  async drop(): Promise<boolean> {
+    await this.db.client.request(this.path, {
+      method: "DELETE",
+    });
+    return true;
+  }
+
+  async rename(newName: string): Promise<boolean> {
+    await this.db.client.request(this.path, {
+      method: "PUT",
+      body: JSON.stringify({ new_name: newName }),
+    });
+    return true;
+  }
+}
