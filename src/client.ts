@@ -20,6 +20,11 @@ export class RustyBaseClient {
   private _connectionString: string | null = null;
   private _accessToken: string | null = null;
   private _refreshToken: string | null = null;
+  private _parsedCredentials: {
+    username?: string;
+    password?: string;
+    database?: string;
+  } | null = null;
 
   constructor(config: ClientConfig) {
     if (config.connectionString) {
@@ -62,8 +67,11 @@ export class RustyBaseClient {
 
       this._baseUrl = `http://${finalHost}:${finalPort}`;
 
-      // We don't automatically login here, but we store the string for X-Connection-String
-      // or manual login later.
+      this._parsedCredentials = {
+        username,
+        password,
+        database,
+      };
     } catch (error) {
       throw new RustyBaseError(
         `Failed to parse connection string: ${(error as Error).message}`,
@@ -138,10 +146,22 @@ export class RustyBaseClient {
     }
   }
 
-  async login(credentials: LoginRequest): Promise<LoginResponse> {
+  async login(credentials?: LoginRequest): Promise<LoginResponse> {
+    const loginData = credentials || this._parsedCredentials;
+
+    if (!loginData || !loginData.username || !loginData.password) {
+      throw new RustyBaseError(
+        "No credentials provided for login and no credentials found in connection string",
+      );
+    }
+
     const data = await this.request<LoginResponse>("/login", {
       method: "POST",
-      body: JSON.stringify(credentials),
+      body: JSON.stringify({
+        username: loginData.username,
+        password: loginData.password,
+        database: loginData.database || "admin",
+      }),
     });
 
     if (data.success) {
