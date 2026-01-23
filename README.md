@@ -79,7 +79,10 @@ const userId = await users.insertOne({
 
 // Find
 const user = await users.findOne({ name: "John Doe" });
-const allUsers = await users.find({ role: "developer" }, { limit: 10 });
+const { documents, total } = await users.find(
+  { role: "developer" },
+  { limit: 10 },
+);
 
 // Update
 await users.updateOne(
@@ -158,8 +161,8 @@ Created via `db.collection(name)`. This is where most data operations occur.
 - **`insertMany(docs: Document[]): Promise<InsertResponse>`**
   Inserts multiple documents. Returns an object containing `inserted_ids` and `inserted_count`.
 
-- **`find(filter: Document, options?: FindOptions): Promise<Document[]>`**
-  Retrieves documents matching the filter.
+- **`find(filter: Document, options?: FindOptions): Promise<{ documents: Document[], count: number, total: number }>`**
+  Retrieves documents matching the filter. Returns `documents`, `count` (in current page), and `total` (total matches).
   - `options.limit`: Max number of documents.
   - `options.skip`: Number of documents to skip.
   - `options.sort`: Sort order (e.g., `{ createdAt: -1 }`).
