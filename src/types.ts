@@ -90,6 +90,7 @@ export interface InsertResponse {
 export interface FindResponse {
   documents: Document[];
   count: number;
+  total: number;
 }
 
 export interface UpdateResponse {

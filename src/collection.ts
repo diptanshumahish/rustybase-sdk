@@ -36,7 +36,7 @@ export class Collection {
   async find(
     filter: Document = {},
     options: FindOptions = {},
-  ): Promise<Document[]> {
+  ): Promise<{ documents: Document[]; count: number; total: number }> {
     const body: FindRequest = {
       filter,
       ...options,
@@ -48,12 +48,16 @@ export class Collection {
         body: JSON.stringify(body),
       },
     );
-    return response.documents;
+    return {
+      documents: response.documents,
+      count: response.count,
+      total: response.total,
+    };
   }
 
   async findOne(filter: Document = {}): Promise<Document | null> {
-    const results = await this.find(filter, { limit: 1 });
-    return results.length > 0 ? results[0] : null;
+    const { documents } = await this.find(filter, { limit: 1 });
+    return documents.length > 0 ? documents[0] : null;
   }
 
   async updateOne(

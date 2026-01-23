@@ -24,6 +24,7 @@ export class RustyBaseClient {
     username?: string;
     password?: string;
     database?: string;
+    authSource?: string;
   } | null = null;
 
   constructor(config: ClientConfig) {
@@ -71,6 +72,7 @@ export class RustyBaseClient {
         username,
         password,
         database,
+        authSource,
       };
     } catch (error) {
       throw new RustyBaseError(
@@ -155,12 +157,20 @@ export class RustyBaseClient {
       );
     }
 
+    const username = loginData.username;
+    const password = loginData.password;
+    let database = loginData.database || "admin";
+
+    if (!credentials && this._parsedCredentials?.authSource) {
+      database = this._parsedCredentials.authSource;
+    }
+
     const data = await this.request<LoginResponse>("/login", {
       method: "POST",
       body: JSON.stringify({
-        username: loginData.username,
-        password: loginData.password,
-        database: loginData.database || "admin",
+        username,
+        password,
+        database,
       }),
     });
 
