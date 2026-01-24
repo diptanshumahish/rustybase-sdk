@@ -37,10 +37,14 @@ export class Collection {
     filter: Document = {},
     options: FindOptions = {},
   ): Promise<{ documents: Document[]; count: number; total: number }> {
-    const body: FindRequest = {
+    const { autoIndexing, ...restOptions } = options;
+    const body: any = {
       filter,
-      ...options,
+      ...restOptions,
     };
+    if (autoIndexing !== undefined) {
+      body.auto_indexing = autoIndexing;
+    }
     const response = await this.db.client.request<FindResponse>(
       `${this.path}/find`,
       {
@@ -51,7 +55,7 @@ export class Collection {
     return {
       documents: response.documents,
       count: response.count,
-      total: response.total,
+      total: response.total ?? response.total_count ?? 0,
     };
   }
 

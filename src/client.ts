@@ -1,6 +1,5 @@
 import { Database } from "./database";
 import { RustyBaseError } from "./error";
-
 import {
   LoginRequest,
   LoginResponse,
@@ -9,10 +8,12 @@ import {
   RefreshTokenResponse,
   ListDatabasesResponse,
 } from "./types";
+import { signRequest } from "./utils/crypto";
 
 export interface ClientConfig {
   connectionString?: string;
   baseUrl?: string;
+  useRequestSigning?: boolean;
 }
 
 export class RustyBaseClient {
@@ -20,6 +21,7 @@ export class RustyBaseClient {
   private _connectionString: string | null = null;
   private _accessToken: string | null = null;
   private _refreshToken: string | null = null;
+  private _useRequestSigning: boolean = false;
   private _parsedCredentials: {
     username?: string;
     password?: string;
@@ -48,6 +50,7 @@ export class RustyBaseClient {
         }
       }
     }
+    this._useRequestSigning = config.useRequestSigning || false;
   }
 
   private parseConnectionString(conn: string) {
@@ -94,7 +97,48 @@ export class RustyBaseClient {
     }
 
     // Header Selection Logic
-    if (this._accessToken) {
+    if (this._useRequestSigning && this._accessToken) {
+      const body = options.body
+        ? typeof options.body === "string"
+          ? options.body
+          : JSON.stringify(options.body)
+        : "";
+      const { signature, timestamp } = await signRequest(
+        this._accessToken,
+        options.method || "GET",
+        path,
+        body,
+      );
+
+      // Extract target database from path if possible (/db/:db/...)
+      const dbMatch = path.match(/^\/db\/([^/]+)/);
+      const targetDb = dbMatch
+        ? dbMatch[1]
+        : this._parsedCredentials?.database || "admin";
+
+      headers.set("Authorization", `Bearer ${this._accessToken}`);
+      headers.set("X-RB-Username", this._parsedCredentials?.username || "");
+      headers.set("X-RB-Database", targetDb);
+      headers.set("X-RB-Timestamp", timestamp);
+      headers.set("X-RB-Signature", signature);
+
+      // Robust logging for both Node and Browser
+      const isDev =
+        typeof process !== "undefined"
+          ? process.env.NODE_ENV === "development"
+          : (globalThis as any).import?.meta?.env?.MODE === "development" ||
+            true;
+
+      if (isDev) {
+        console.debug(`[RustyBase] Signed Request:`, {
+          method: options.method || "GET",
+          path,
+          targetDb,
+          timestamp,
+          signature,
+        });
+      }
+    } else if (this._accessToken) {
       headers.set("Authorization", `Bearer ${this._accessToken}`);
     } else if (this._connectionString) {
       headers.set("X-Connection-String", this._connectionString);
@@ -178,6 +222,11 @@ export class RustyBaseClient {
       this._accessToken = data.access_token;
       this._refreshToken = data.refresh_token;
       this._connectionString = data.connection_string;
+
+      // Update parsed credentials from the new connection string if available
+      if (this._connectionString) {
+        this.parseConnectionString(this._connectionString);
+      }
     }
 
     return data;

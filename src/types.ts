@@ -91,6 +91,7 @@ export interface FindResponse {
   documents: Document[];
   count: number;
   total: number;
+  total_count?: number;
 }
 
 export interface UpdateResponse {
@@ -124,4 +125,5 @@ export interface FindOptions {
   sort?: Document;
   limit?: number;
   skip?: number;
+  autoIndexing?: boolean;
 }
