@@ -1,5 +1,7 @@
 # RustyBase SDK
 
+**Get Started with the [RustyBase home page](https://rustybase.vercel.app)**
+
 A comprehensive, industry-standard TypeScript/JavaScript SDK for **RustyBase** — providing a seamless interface for CRUD, Aggregation, and Database Management.
 
 ## Features
