@@ -22,6 +22,7 @@ export class RustyBaseClient {
   private _accessToken: string | null = null;
   private _refreshToken: string | null = null;
   private _useRequestSigning: boolean = false;
+  private _maxPayloadSize: number = 2.5 * 1024 * 1024; // Default 4MB
   private _parsedCredentials: {
     username?: string;
     password?: string;
@@ -86,6 +87,14 @@ export class RustyBaseClient {
 
   get baseUrl() {
     return this._baseUrl;
+  }
+
+  get maxPayloadSize() {
+    return this._maxPayloadSize;
+  }
+
+  set maxPayloadSize(size: number) {
+    this._maxPayloadSize = size;
   }
 
   async request<T>(path: string, options: RequestInit = {}): Promise<T> {

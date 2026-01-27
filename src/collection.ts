@@ -26,11 +26,55 @@ export class Collection {
     return response.inserted_ids[0];
   }
 
-  async insertMany(docs: Document[]): Promise<InsertResponse> {
-    return this.db.client.request<InsertResponse>(`${this.path}/insert`, {
-      method: "POST",
-      body: JSON.stringify({ documents: docs }),
-    });
+  async insertMany(
+    docs: Document[],
+    options: { chunkSize?: number } = {},
+  ): Promise<InsertResponse> {
+    const results: InsertResponse = {
+      inserted_ids: [],
+      inserted_count: 0,
+    };
+
+    let index = 0;
+    while (index < docs.length) {
+      let chunkSize = options.chunkSize || this.db.client.maxPayloadSize;
+      let count = 0;
+      let size = 0;
+
+      for (let i = index; i < docs.length; i++) {
+        const docSize = JSON.stringify(docs[i]).length + 1;
+        if (size + docSize > chunkSize && count > 0) break;
+        size += docSize;
+        count++;
+      }
+
+      const chunk = docs.slice(index, index + count);
+
+      try {
+        const response = await this.db.client.request<InsertResponse>(
+          `${this.path}/insert`,
+          {
+            method: "POST",
+            body: JSON.stringify({ documents: chunk }),
+          },
+        );
+
+        results.inserted_ids.push(...(response.inserted_ids || []));
+        results.inserted_count += response.inserted_count || 0;
+        index += count;
+      } catch (error: any) {
+        if (
+          (error.status === 412 || error.status === 413) &&
+          chunk.length > 1
+        ) {
+          this.db.client.maxPayloadSize = Math.floor(size * 0.5);
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    return results;
   }
 
   async find(
